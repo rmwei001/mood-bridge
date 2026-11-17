@@ -170,7 +170,7 @@ onMounted(() => setTimeout(() => (ready.value = true), 100))
                       </template>
                     </v-img>
                   </v-fade-transition>
-                  <v-sheet color="#1c2523" width="80" height="22" class="position-absolute top-0 left-0 right-0 mx-auto mt-5 rounded-lg" />
+                  <v-sheet color="#1c2523" width="80" height="22" class="position-absolute top-0 left-0 right-0 mx-auto mt-5 rounded-lg"></v-sheet>
                 </v-sheet>
 
                 <div v-if="shotsFor(s).length > 1" class="d-flex ga-2 mt-6">

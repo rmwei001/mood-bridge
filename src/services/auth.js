@@ -6,35 +6,41 @@ export function useAuth() {
 
     // Login
     async function login(credentials) {
-        if (!credentials.email || !credentials.password) {
-            throw new Error('Email and password are required')
-        }
 
-        const userData = localStorage.getItem("user")
-        if (!userData) throw new Error('No user found')
+        try {
 
-        const user = JSON.parse(userData)
-        if (user.email !== credentials.email || user.password !== credentials.password) {
-            throw new Error('Invalid email or password')
-        }
+            if (!credentials.email || !credentials.password) {
+                throw new Error('Email and password are required')
+            }
+            
+            const userData = localStorage.getItem("user")
 
-        isAuthenticated.value = true
-        isAdmin.value = user.role == 1
-        localStorage.setItem("isAuthenticated", "true")
-        localStorage.setItem("isAdmin", String(isAdmin.value))
+            if (userData) {
+                isAuthenticated.value = true
+                if (userData.role == 1) isAdmin.value = true
 
-        return user
+                localStorage.setItem("isAuthenticated", isAuthenticated.value);
+                localStorage.setItem("isAdmin", isAdmin.value);
+
+                return response
+            } else {
+                throw new Error('No user found')
+            }
+
+        } catch (err) {
+            console.log("Login failed")
+           
+        } 
     }
 
     // Register
     async function signup(data) {
         try{
-            isAuthenticated.value = true
-            if (data.role == 1) isAdmin.value = true
-
-            localStorage.setItem("isAuthenticated", isAuthenticated.value);
-            localStorage.setItem("isAdmin", isAdmin.value);
             localStorage.setItem("user", JSON.stringify(data))
+            isAuthenticated.value = false
+            isAdmin.value = false
+            localStorage.removeItem("isAuthenticated")
+            localStorage.removeItem("isAdmin")
         }catch{
             console.log("Error signing up")
         }

@@ -40,19 +40,13 @@ const router = createRouter({
     {
       path: '/profile',
       component: Profile,
-      meta: { requiresAuth: true },
+      meta: { hideNavBar: true },
     },
     {
       path: '/signup',
       component: SignUp,
     },
   ],
-})
-
-router.beforeEach((to) => {
-  if (to.meta.requiresAuth && localStorage.getItem('isAuthenticated') !== 'true') {
-    return { path: '/login', query: { redirect: to.fullPath } }
-  }
 })
 
 export default router

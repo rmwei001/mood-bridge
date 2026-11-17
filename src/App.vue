@@ -5,10 +5,11 @@ import NavBar from './Components/NavBar.vue';
 </script>
 
 <template>
-  <v-app>
-    <NavBar/>
-    <v-main>
-      <RouterView/>
+  <v-app theme="light">
+    <NavBar v-if="!$route.meta.hideNavBar" />
+    <v-main v-if="!$route.meta.hideNavBar">
+      <RouterView />
     </v-main>
-  </v-app>  
+    <RouterView v-else />
+  </v-app>
 </template>
