@@ -1,22 +1,32 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../services/auth'
+import { usePatientsStore } from '../stores/patients'
 import PatientsView from '../views/profile/PatientsView.vue'
 import ProfileSectionView from '../views/profile/ProfileSectionView.vue'
 
 const router = useRouter()
-const currentUser = JSON.parse(localStorage.getItem('user'))
-const { logout: endSession } = useAuth()
-const profileName = computed(() => currentUser.name || currentUser.email)
-const profileInitials = computed(() => profileName.value.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase())
+const { currentUser, fetchCurrentUser, logout: endSession } = useAuth()
+const patientsStore = usePatientsStore()
+
+const profileName = computed(() => currentUser.value?.name || currentUser.value?.email || 'Clinician')
+const profileInitials = computed(() =>
+  profileName.value
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(part => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase() || 'C',
+)
 
 const drawerOpen = ref(true)
 const activeSection = ref('Patients')
-const activeView = computed(() => activeSection.value === 'Patients' ? PatientsView : ProfileSectionView)
+const activeView = computed(() => (activeSection.value === 'Patients' ? PatientsView : ProfileSectionView))
 const activeViewProps = computed(() =>
   activeSection.value === 'Patients'
-    ? { email: currentUser.email }
+    ? { clinicianName: profileName.value }
     : { title: activeSection.value },
 )
 
@@ -32,12 +42,22 @@ const settingsNavigation = [
   { title: 'Contact', icon: 'mdi-headset' },
 ]
 
+onMounted(async () => {
+  try {
+    await fetchCurrentUser()
+  } catch {
+    await endSession()
+    router.replace('/login')
+  }
+})
+
 function selectNavigation(item) {
   activeSection.value = item.title
 }
 
-function logout() {
-  endSession()
+async function logout() {
+  await endSession()
+  patientsStore.reset()
   router.replace('/login')
 }
 </script>

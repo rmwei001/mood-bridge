@@ -7,7 +7,7 @@ import Features from '../Components/Features.vue'
 import Login from '../Components/Login.vue'
 import Profile from '../Components/Profile.vue'
 import SignUp from '../Components/SignUp.vue'
-
+import { getStoredToken } from '../services/api'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -36,17 +36,33 @@ const router = createRouter({
     {
       path: '/login',
       component: Login,
+      meta: { guestOnly: true },
     },
     {
       path: '/profile',
       component: Profile,
-      meta: { hideNavBar: true },
+      meta: { hideNavBar: true, requiresAuth: true },
     },
     {
       path: '/signup',
       component: SignUp,
+      meta: { guestOnly: true },
     },
   ],
+})
+
+router.beforeEach((to) => {
+  const hasToken = Boolean(getStoredToken())
+
+  if (to.meta.requiresAuth && !hasToken) {
+    return '/login'
+  }
+
+  if (to.meta.guestOnly && hasToken && !to.query.verified) {
+    return '/profile'
+  }
+
+  return true
 })
 
 export default router

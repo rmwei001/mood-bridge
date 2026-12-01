@@ -1,101 +1,139 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import { apiRequest } from '../services/api'
 
-const defaultPatients = [
-  { id: 1, name: 'Jane Doe', initials: 'JD', status: 'Stable', adherence: '98%', lastLog: '2 hours ago', attention: false, medicationIssue: false, newEntry: false },
-  { id: 2, name: 'John Smith', initials: 'JS', status: 'Stable', adherence: '98%', lastLog: '2 hours ago', attention: true, medicationIssue: false, newEntry: false },
-  { id: 3, name: 'Jack Doe', initials: 'JD', status: 'Stable', adherence: '98%', lastLog: '2 hours ago', attention: true, medicationIssue: false, newEntry: true },
-  { id: 4, name: 'Mike Dane', initials: 'MD', status: 'Stable', adherence: '98%', lastLog: '2 hours ago', attention: false, medicationIssue: true, newEntry: false },
-  { id: 5, name: 'Sara Cole', initials: 'SC', status: 'Stable', adherence: '98%', lastLog: '2 hours ago', attention: true, medicationIssue: false, newEntry: false },
-  { id: 6, name: 'Lilly Evans', initials: 'LE', status: 'Stable', adherence: '98%', lastLog: '2 hours ago', attention: false, medicationIssue: false, newEntry: false },
-]
+function computeInitials(name = '') {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(part => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase() || '?'
+}
+
+function normalizePatient(patient) {
+  return {
+    id: patient.id,
+    userId: patient.user_id ?? null,
+    name: patient.name || '',
+    initials: computeInitials(patient.name || ''),
+    email: patient.email || '',
+    phone: patient.phone || '',
+    medication: patient.medication_information || '',
+    therapyStartDate: patient.therapy_start_date || '',
+    status: (patient.status || 'pending').toLowerCase(),
+    moodEntries: Array.isArray(patient.mood_entries) ? patient.mood_entries : [],
+  }
+}
 
 export const usePatientsStore = defineStore('patients', () => {
-  const patients = ref([...defaultPatients])
+  const patients = ref([])
+  const loading = ref(false)
   const loadError = ref('')
-  let initializedEmail = ''
-  let storageKey = ''
 
-  function initialize(email) {
-    if (initializedEmail === email) return
-
-    initializedEmail = email
-    storageKey = `moodBridgePatients:${email.toLowerCase()}`
+  async function fetchPatients() {
+    loading.value = true
     loadError.value = ''
-
-    let savedPatients
     try {
-      savedPatients = localStorage.getItem(storageKey)
+      const response = await apiRequest('/patients')
+      const list = Array.isArray(response?.patients) ? response.patients : []
+      patients.value = list.map(normalizePatient)
     } catch (error) {
-      loadError.value = error instanceof Error ? error.message : 'Could not load saved patients.'
-      patients.value = [...defaultPatients]
-      return
+      loadError.value = error instanceof Error ? error.message : 'Could not load patients.'
+      throw error
+    } finally {
+      loading.value = false
     }
+  }
 
-    if (!savedPatients) {
-      patients.value = [...defaultPatients]
-      return
+  async function addPatient(form) {
+    const response = await apiRequest('/patients', {
+      method: 'POST',
+      body: {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        medication_information: form.medication?.trim() || null,
+        therapy_start_date: form.therapyStartDate || null,
+      },
+    })
+
+    const normalized = normalizePatient(response.patient)
+    patients.value = [normalized, ...patients.value]
+    return normalized
+  }
+
+  async function updatePatient(id, form) {
+    const response = await apiRequest(`/patients/${id}`, {
+      method: 'POST',
+      body: {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        medication_information: form.medication?.trim() || null,
+        therapy_start_date: form.therapyStartDate || null,
+      },
+    })
+
+    const normalized = normalizePatient(response.patient)
+    const index = patients.value.findIndex(item => item.id === id)
+    if (index !== -1) {
+      patients.value[index] = normalized
     }
+    return normalized
+  }
 
-    try {
-      const parsedPatients = JSON.parse(savedPatients)
-      if (
-        !Array.isArray(parsedPatients) ||
-        parsedPatients.some(patient =>
-          !patient ||
-          typeof patient.id !== 'number' ||
-          typeof patient.name !== 'string' ||
-          typeof patient.email !== 'string'
-        )
-      ) {
-        throw new Error('Saved patient data is invalid.')
+  async function deactivatePatient(id) {
+    const response = await apiRequest(`/patients/${id}/deactivate`, {
+      method: 'POST',
+    })
+
+    const normalized = normalizePatient(response.patient)
+    const index = patients.value.findIndex(item => item.id === id)
+    if (index !== -1) {
+      patients.value[index] = normalized
+    }
+    return normalized
+  }
+
+  async function deletePatient(id) {
+    await apiRequest(`/patients/${id}`, {
+      method: 'DELETE',
+    })
+    patients.value = patients.value.filter(item => item.id !== id)
+  }
+
+  async function fetchPatientMoodEntries(id) {
+    const response = await apiRequest(`/patients/${id}/mood-entries`)
+    const entries = Array.isArray(response?.mood_entries) ? response.mood_entries : []
+    const index = patients.value.findIndex(item => item.id === id)
+    if (index !== -1) {
+      patients.value[index] = {
+        ...patients.value[index],
+        moodEntries: entries,
       }
-
-      patients.value = [...defaultPatients, ...parsedPatients]
-    } catch (error) {
-      loadError.value = error instanceof Error ? error.message : 'Could not load saved patients.'
-      patients.value = [...defaultPatients]
     }
+    return entries
   }
 
-  function addPatient(form) {
-    const name = form.name
-    const email = form.email.toLowerCase()
-    const phone = form.phone
-
-    if (!name || !email) {
-      throw new Error('Enter the patient’s name and email address.')
-    }
-
-    if (patients.value.some(patient => patient.email?.toLowerCase() === email)) {
-      throw new Error('A patient with this email address already exists.')
-    }
-
-    const patient = {
-      id: Math.max(0, ...patients.value.map(item => item.id)) + 1,
-      name,
-      initials: name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase(),
-      email,
-      phone,
-      status: 'Stable',
-      adherence: '—',
-      lastLog: 'No logs yet',
-      attention: false,
-      medicationIssue: false,
-      newEntry: true,
-      isAdded: true,
-    }
-    const savedPatients = [...patients.value.filter(item => item.isAdded), patient]
-
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(savedPatients))
-    } catch (error) {
-      throw new Error(error instanceof Error ? `Could not save this patient: ${error.message}` : 'Could not save this patient.')
-    }
-
-    patients.value.push(patient)
-    return patient
+  function reset() {
+    patients.value = []
+    loadError.value = ''
+    loading.value = false
   }
 
-  return { patients, loadError, initialize, addPatient }
+  return {
+    patients,
+    loading,
+    loadError,
+    fetchPatients,
+    addPatient,
+    updatePatient,
+    deactivatePatient,
+    deletePatient,
+    fetchPatientMoodEntries,
+    reset,
+  }
 })
