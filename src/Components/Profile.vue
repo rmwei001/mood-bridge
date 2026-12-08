@@ -2,13 +2,16 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../services/auth'
+import { useAppointmentsStore } from '../stores/appointments'
 import { usePatientsStore } from '../stores/patients'
 import PatientsView from '../views/profile/PatientsView.vue'
 import ProfileSectionView from '../views/profile/ProfileSectionView.vue'
+import ScheduleView from '../views/profile/ScheduleView.vue'
 
 const router = useRouter()
 const { currentUser, fetchCurrentUser, logout: endSession } = useAuth()
 const patientsStore = usePatientsStore()
+const appointmentsStore = useAppointmentsStore()
 
 const profileName = computed(() => currentUser.value?.name || currentUser.value?.email || 'Clinician')
 const profileInitials = computed(() =>
@@ -23,15 +26,20 @@ const profileInitials = computed(() =>
 
 const drawerOpen = ref(true)
 const activeSection = ref('Patients')
-const activeView = computed(() => (activeSection.value === 'Patients' ? PatientsView : ProfileSectionView))
-const activeViewProps = computed(() =>
-  activeSection.value === 'Patients'
-    ? { clinicianName: profileName.value }
-    : { title: activeSection.value },
-)
+const activeView = computed(() => {
+  if (activeSection.value === 'Patients') return PatientsView
+  if (activeSection.value === 'Schedule') return ScheduleView
+  return ProfileSectionView
+})
+const activeViewProps = computed(() => {
+  if (activeSection.value === 'Patients') return { clinicianName: profileName.value }
+  if (activeSection.value === 'Schedule') return {}
+  return { title: activeSection.value }
+})
 
 const navigation = [
   { title: 'Patients', icon: 'mdi-account-multiple-outline' },
+  { title: 'Schedule', icon: 'mdi-calendar-clock-outline' },
   { title: 'Analytics', icon: 'mdi-chart-box-outline' },
   { title: 'Notifications', icon: 'mdi-bell-outline' },
 ]
@@ -58,6 +66,7 @@ function selectNavigation(item) {
 async function logout() {
   await endSession()
   patientsStore.reset()
+  appointmentsStore.reset()
   router.replace('/login')
 }
 </script>
